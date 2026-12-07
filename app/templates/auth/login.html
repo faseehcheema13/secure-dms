@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Sign in{% endblock %}
+{% block content %}
+<section class="panel narrow">
+  <h1>Sign in</h1>
+  <p class="muted">Your password unlocks the keys that decrypt your documents. Nobody else holds them, including administrators.</p>
+  {% if error %}<p class="flash error" role="alert">{{ error }}</p>{% endif %}
+  <form method="post" class="stack">
+    {{ csrf_input() }}
+    <label class="field"><span>Username</span><input name="username" value="{{ username }}" autocomplete="username" required autofocus></label>
+    <label class="field"><span>Password</span><input type="password" name="password" autocomplete="current-password" required></label>
+    <button class="btn primary" type="submit">Sign in</button>
+  </form>
+  <p class="muted small">No account yet? <a href="{{ url_for('auth.register') }}">Create one</a>.</p>
+  <p class="muted small">Forgot your password? <a href="{{ url_for('auth.recover') }}">Use your recovery key</a>.</p>
+</section>
+{% endblock %}

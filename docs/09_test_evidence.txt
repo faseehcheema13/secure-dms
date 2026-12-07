@@ -1,0 +1,234 @@
+Raw console output of `./run.sh test` (regenerated on every run).
+==============================================================================
+
+Secure DMS test suite - 2026-11-26 09:44 UTC - Python 3.12.3
+Libraries: Flask 3.1.3, Werkzeug 3.1.9, Jinja2 3.1.6, waitress 3.0.2, cryptography 50.0.2, argon2-cffi 25.1.0
+
+== 38 supporting tests ==
+  PASS   0.00s  crypto: AES-256-GCM round-trips; bit flips, truncation and wrong AAD are rejected
+  PASS   0.00s  crypto: document ciphertext is bound to its document id and version
+  PASS   0.00s  crypto: wrapped document keys are bound to document, user and key epoch; wrong key fails
+  PASS   0.00s  crypto: nonces and data keys are never reused (2000 samples)
+  PASS   0.00s  crypto: Ed25519 signature binds document id, version and content hash
+  PASS   0.02s  crypto: Argon2id output splits into independent KEK and verifier; password is NFKC-normalised
+  PASS   0.00s  crypto: recovery key round-trips, tolerates case/dashes and rejects garbage
+  PASS   0.03s  auth: password policy rejects short, common, repetitive and username-containing passwords
+  PASS   0.04s  auth: private keys are stored only encrypted; DB holds no password or plaintext key
+  PASS   0.04s  auth: sessions - DB stores neither the cookie token nor a usable key
+  PASS   0.08s  auth: unknown user and wrong password are indistinguishable; lockout holds even for the right password
+  PASS   1.34s  auth: idle sessions expire server-side and the event is audited
+  PASS   0.09s  auth: password change re-wraps keys, retires the old password and ends other sessions
+  PASS   0.05s  auth: recovery key resets a forgotten password without losing documents; old recovery key is retired
+  PASS   0.10s  access: role matrix - owner, editor, viewer and stranger against every operation
+  PASS   0.05s  docs: update bumps the version, re-signs as the editor and removes the old ciphertext
+  PASS   0.05s  docs: delete removes the ciphertext file and every wrapped key (crypto-shredding)
+  PASS   1.26s  docs: expired grants are denied, flagged for re-keying, and the owner's next view re-keys
+  PASS   0.08s  docs: a damaged document can never keep a revoked user's access alive (fail-safe revoke)
+  PASS   0.09s  docs: key rotation keeps every document readable, retires old keys, flags shared-in documents
+  PASS   0.05s  audit: logs contain no passwords, recovery keys, file names or document content
+  PASS   0.07s  admin: account management works, is audited, and cannot be aimed at yourself
+  PASS   0.09s  audit: triage rules flag brute force and access probing
+  PASS   0.05s  docs: an ACL row planted by a database-write attacker authorises but yields no key (T2)
+  PASS   0.05s  audit: control characters in attacker-controlled fields cannot forge log lines or break the chain
+  PASS   0.02s  web: every response carries CSP, nosniff, frame-deny, no-referrer and no-store
+  PASS   0.08s  web: session cookie is HttpOnly + SameSite=Strict; login/logout change server state
+  PASS   0.12s  web: POST without a valid CSRF token is rejected and audited; a token from another session is useless
+  PASS   0.09s  web: open redirects after login are blocked
+  PASS   0.07s  web: stored XSS payloads in titles are escaped and file names are sanitised
+  PASS   0.09s  web: upload validation - type allow-list, magic bytes, empty, oversize, browser-hash mismatch
+  PASS   0.06s  web: plaintext never touches the disk during upload (no temp files, no marker in the data folder)
+  PASS   0.06s  web: downloads are attachments with the stored (not client-supplied) MIME type
+  PASS   0.11s  web: sharing flow end-to-end - viewer reads, cannot upload; revoke removes access and rotates the key
+  PASS   0.10s  web: unknown users, self-sharing and bad roles are rejected without side effects
+  PASS   0.08s  web: login throttling by address (429) without revealing which usernames exist
+  PASS   0.11s  web: registration cannot set a role; admin pages are admin-only; admins cannot open user documents
+  PASS   0.10s  web: administrators can verify the audit chain and scan storage without reading anything
+
+== 7 adversarial scenarios (Part 3) ==
+
+Scenario 1: Unauthorized document access  PASS
+  [x] anonymous request is redirected to sign-in
+  [x] stranger view -> 404 (indistinguishable from a missing document)
+  [x] stranger download -> 404 (indistinguishable from a missing document)
+  [x] no marker, title or file name appears in any response to the stranger
+  [x] both attempts are in the audit log with actor, document id, reason=no_grant and source address
+  [x] control: the owner can still read the document
+
+Scenario 2: Identifier manipulation (IDOR)  PASS
+  [x] every request with alice's real id is answered 404
+  [x] every hostile identifier is refused (no 200/302 anywhere)
+  [x] no side effects: ACL unchanged (owner only), version still 1, document not deleted
+  [x] alice's content is byte-for-byte intact
+  [x] control: bob can still use his own document
+  [x] the probing is visible in the audit log
+
+Scenario 3: Storage exposure  PASS
+  [x] blob names are random 128-bit values: no title, owner or date in them
+  [x] the 20 KB payroll plaintext (highly repetitive) encrypts to ~8 bits/byte of entropy
+  [x] no content, title, file name or password appears anywhere in the stolen files
+  [x] approximate file size leaks (ciphertext = plaintext + 12-byte nonce + 16-byte tag): documented metadata leak
+  [x] titles/file names are inside encrypted metadata, not readable columns
+  [x] stolen server secrets cannot decrypt documents: the server holds no document key
+  [x] strong passphrase survives the dictionary attack
+  [x] weak (but policy-compliant) passphrase is cracked offline: honest limitation of password-derived keys
+  [x] consequence shown: confidentiality equals password strength once the files are stolen
+
+Scenario 4: Document modification outside the application  PASS
+  [x] (a) refused and nothing released: stored SHA-256 no longer matches
+  [x] (b) refused: the server-keyed MAC over the hash cannot be forged without the key
+  [x] (c) refused: the AES-GCM authentication tag fails (needs the document key)
+  [x] (d) refused: ciphertext is bound to its document key and id
+  [x] (e) refused: the version number is authenticated data, so old ciphertext cannot pose as new
+  [x] (f) refused: every layer passes except the Ed25519 signature, which the attacker cannot produce
+  [x] control: the untouched document is still served byte-for-byte
+  [x] storage scan flags (a) and (b); (c)-(f) were forged consistently at the storage layer and are caught at read time instead
+  [x] every detection is in the audit log (6 refused downloads + 2 from the storage scan)
+
+Scenario 5: Privilege misuse  PASS
+  [x] all 17 attempts behave exactly as the role matrix says (16 refused, the editor's legitimate update allowed)
+  [x] document survived: only the editor's legitimate revision changed it; viewer's tampering and deletes had no effect
+  [x] the viewer's page does not even offer owner/editor actions (and the server would refuse them anyway)
+  [x] role cannot be chosen at registration (mass assignment ignored)
+  [x] an administrator has no document permission and no key: 404 on view and download
+  [x] the admin storage page shows ids, owners and sizes but never titles, names or contents
+  [x] every refusal is audited with the correct reason (7 role, 9 system-role, 2 no-grant)
+
+Scenario 6: Permission revocation  PASS
+  [x] while authorised, bob can read and download
+  [x] after revocation bob is refused at once and the title disappears from his list
+  [x] bob's wrapped key row is deleted from the database
+  [x] audit shows the key was rotated (epoch 1 -> 2)
+  [x] the OLD document key cannot decrypt the CURRENT ciphertext (key rotation on revoke)
+  [x] documented limit reproduced: bob's already-downloaded copy, and an old ciphertext backup with his old key, still open
+  [x] control: the owner still reads the current version
+  [x] expired grant is refused even though nobody revoked it and the row still existed
+  [x] expiry cleans up the wrapped key and the owner's next view rotates the document key (epoch 3)
+
+Scenario 7: Audit tampering  PASS
+  [x] baseline: the chain and the checkpoint verify
+  [x] (a) append-only triggers block every UPDATE/DELETE; no row changed
+  [x] (b) edited row detected and pinpointed
+  [x] (c) deleted row detected as a sequence gap / broken link
+  [x] (d) tail truncation detected by the checkpoint in the separate folder
+  [x] (e) a keyless 'repair' of the chain is detected: only the HMAC key holder can produce valid links
+  [x] documented limit reproduced: with the audit key and checkpoint access the chain can be forged; remote append-only shipping is the mitigation
+
+38/38 supporting tests, 7/7 scenarios passed.
+ALL GREEN
+
+
+==============================================================================
+SCENARIO 1: Unauthorized document access [PASS]
+==============================================================================
+anonymous  GET /docs/<id>           -> HTTP 302  Location: /login
+mallory    GET /docs/<id>           -> HTTP 404
+mallory    GET /docs/<id>/download -> HTTP 404
+mallory's document list contains 'Merger plan 2027': False
+audit log (newest first):
+  #6 ACCESS_DENIED DENIED actor=mallory doc=3f4dcc6d ip=10.0.0.66 {"http":404,"permission":"doc.read","reason":"no_grant"}
+  #7 ACCESS_DENIED DENIED actor=mallory doc=3f4dcc6d ip=10.0.0.66 {"http":404,"permission":"doc.read","reason":"no_grant"}
+
+==============================================================================
+SCENARIO 2: Identifier manipulation (IDOR) [PASS]
+==============================================================================
+HTTP 404  GET  /docs/<alice id>
+HTTP 404  GET  /docs/<alice id>/download
+HTTP 404  POST /docs/<alice id>/share   (grant myself editor)
+HTTP 404  POST /docs/<alice id>/update  (overwrite content)
+HTTP 404  POST /docs/<alice id>/delete
+HTTP 404  POST /docs/<alice id>/revoke/<alice user id>
+HTTP 404  GET  /docs/<ID IN UPPER CASE>
+HTTP 404  GET  /docs/1   (sequential guess)
+HTTP 404  GET  /docs/<id>' OR '1'='1
+HTTP 404  GET  /docs/<id>%00
+HTTP 404  GET  /docs/..%2f..%2fetc%2fpasswd/download
+DB after the attack: ACL of alice's doc = [(1, 'owner')], version=1, deleted_at=None
+ACCESS_DENIED entries recorded for bob: 10; reasons: ['malformed_id', 'no_grant']
+
+==============================================================================
+SCENARIO 3: Storage exposure [PASS]
+==============================================================================
+stolen blob files (name, size, byte entropy):
+  9c2bbfbb1172bba0e61d52c9bcd0223a.bin    1858 bytes  entropy 7.899 bits/byte
+  d9efbb702e80b9ea7a638ab409ded66d.bin   12044 bytes  entropy 7.984 bits/byte
+searched all stolen bytes for 8 secrets/titles/file names: found []
+what the attacker CAN learn from the stolen database:
+  user alice    role=user status=active
+  user carol    role=user status=active
+  user bob      role=user status=active
+  document ef413c7e... owner_id=1 version=1 ciphertext=12044 bytes
+  document 40d6d084... owner_id=2 version=1 ciphertext=1858 bytes
+  ACL: doc 40d6d084... user_id=2 role=owner
+  ACL: doc ef413c7e... user_id=1 role=owner
+  ACL: doc ef413c7e... user_id=3 role=viewer
+  audit event types: DOC_SHAREx1, DOC_UPLOADx2, REGISTERx3
+variant B - attacker ALSO steals data/secrets/: server keys that decrypt the payroll blob: none (of 5 tried)
+variant C - offline dictionary attack with 7 guesses: cracked = {'carol': ('Summer-Summer-2026', 4)}
+one guess costs 162 ms at production Argon2id settings (t=3, m=64 MiB, p=4) on this machine
+after cracking carol's password the attacker decrypts her diary: b"CONFIDENTIAL-S3-MARKER carol's diary: the vault "...
+
+==============================================================================
+SCENARIO 4: Document modification outside the application [PASS]
+==============================================================================
+(a) one bit flipped in the stored ciphertext                     -> HTTP 409  reason=storage_hash_mismatch
+(b) bit flipped + database hash 'fixed'                          -> HTTP 409  reason=storage_mac_invalid
+(c) bit flipped + hash and MAC recomputed with stolen key        -> HTTP 409  reason=authentication_tag_invalid
+(d) another document's valid blob swapped in                     -> HTTP 409  reason=authentication_tag_invalid
+(e) rollback: old version-1 ciphertext restored as version 2     -> HTTP 409  reason=authentication_tag_invalid
+(f) fully consistent forgery, wrapped to alice's public key      -> HTTP 409  reason=signature_invalid
+control: untouched document                                      -> HTTP 200
+administrator's storage scan (cannot decrypt anything) flags documents: ['a', 'b']
+audit log:
+  #14 INTEGRITY_FAILURE FAILURE actor=alice doc=4f181c30 ip=127.0.0.1 {"reason":"authentication_tag_invalid"}
+  #15 INTEGRITY_FAILURE FAILURE actor=alice doc=b5a19a4f ip=127.0.0.1 {"reason":"authentication_tag_invalid"}
+  #17 INTEGRITY_FAILURE FAILURE actor=alice doc=f9e94a84 ip=127.0.0.1 {"reason":"authentication_tag_invalid"}
+  #18 INTEGRITY_FAILURE FAILURE actor=alice doc=8bdf5c30 ip=127.0.0.1 {"reason":"signature_invalid"}
+  #20 INTEGRITY_FAILURE FAILURE actor=root doc=1fe9fc68 ip=10.9.9.9 {"reason":"storage_hash_mismatch","source":"storage_scan"}
+  #21 INTEGRITY_FAILURE FAILURE actor=root doc=44c2185e ip=10.9.9.9 {"reason":"storage_mac_invalid","source":"storage_scan"}
+
+==============================================================================
+SCENARIO 5: Privilege misuse [PASS]
+==============================================================================
+HTTP 403 (expected 403)  bob (viewer)  update content
+HTTP 403 (expected 403)  bob (viewer)  delete
+HTTP 403 (expected 403)  bob (viewer)  share with someone
+HTTP 403 (expected 403)  bob (viewer)  revoke erin
+HTTP 403 (expected 403)  erin (editor) share with someone
+HTTP 403 (expected 403)  erin (editor) delete
+HTTP 403 (expected 403)  erin (editor) revoke bob
+HTTP 302 (expected 302)  erin (editor) update content (ALLOWED)
+HTTP 403 (expected 403)  bob (user)    GET  /admin/users
+HTTP 403 (expected 403)  bob (user)    GET  /admin/audit
+HTTP 403 (expected 403)  bob (user)    GET  /admin/documents
+HTTP 403 (expected 403)  bob (user)    GET  /admin/security
+HTTP 403 (expected 403)  bob (user)    POST /admin/users/<id>/status (disable root)
+HTTP 403 (expected 403)  bob (user)    POST /admin/users/<id>/role (make myself admin)
+HTTP 403 (expected 403)  bob (user)    POST /admin/documents/<id>/purge
+HTTP 403 (expected 403)  bob (user)    POST /admin/audit/verify
+HTTP 403 (expected 403)  bob (user)    POST /admin/security/scan
+registration with injected fields role=admin&is_admin=true -> stored role = 'user'
+root (administrator) GET /docs/<id> -> HTTP 404; GET /docs/<id>/download -> HTTP 404
+audit: ACCESS_DENIED by reason = {'no_grant': 2, 'insufficient_system_role': 9, 'insufficient_role': 7}
+
+==============================================================================
+SCENARIO 6: Permission revocation [PASS]
+==============================================================================
+bob   GET /docs/<id>/download (while authorised) -> HTTP 200, 2220 bytes saved locally
+alice POST /docs/<id>/revoke/<bob>                    -> HTTP 302
+bob   GET /docs/<id> -> HTTP 404;  GET /docs/<id>/download -> HTTP 404
+audit: #10 DOC_REVOKE SUCCESS actor=alice doc=e911a82c ip=10.0.0.1 {"key_epoch":2,"rekeyed":true}
+bob's old wrapped key still unwraps with his private key; blob file changed: True
+carol GET download before expiry -> HTTP 200;  after expiry -> HTTP 404
+housekeeping removed 1 expired grant(s); re-key pending=1; owner's next view re-keyed: True (epoch 3)
+
+==============================================================================
+SCENARIO 7: Audit tampering [PASS]
+==============================================================================
+  UPDATE audit_log SET outcome='SUCCESS' WHERE event='ACCESS_DEN -> blocked: audit_log is append-only
+  DELETE FROM audit_log WHERE event='ACCESS_DENIED'              -> blocked: audit_log is append-only
+  DELETE FROM audit_log                                          -> blocked: audit_log is append-only
+  verify -> ok=False; #6: entry content does not match its HMAC (row was modified)
+  verify -> ok=False; sequence gap before #7 (expected #6): entries were removed or inserted; #7: link to the previous entry is broken
+  verify -> ok=False; log truncated: anchor records entry #9 but the newest row is #6
+  verify -> ok=False; 5 problem(s), first: #6: entry content does not match its HMAC (row was modified)
+  verify -> ok=True  (history was rewritten and NOT detected)

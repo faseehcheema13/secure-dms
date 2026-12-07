@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Create account{% endblock %}
+{% block content %}
+<section class="panel narrow">
+  <h1>Create your account</h1>
+  <p class="muted">We generate your encryption and signing keys now. You get a one-time recovery key: without your password or that key, your documents cannot be recovered by anyone.</p>
+  {% if error %}<p class="flash error" role="alert">{{ error }}</p>{% endif %}
+  <form method="post" class="stack">
+    {{ csrf_input() }}
+    <label class="field"><span>Username (3-32 letters, digits, . - _)</span><input name="username" value="{{ username }}" autocomplete="username" required autofocus></label>
+    <label class="field"><span>Password (at least 12 characters)</span><input type="password" name="password" autocomplete="new-password" minlength="12" required></label>
+    <label class="field"><span>Repeat password</span><input type="password" name="password2" autocomplete="new-password" minlength="12" required></label>
+    <button class="btn primary" type="submit">Create account</button>
+  </form>
+  <p class="muted small">Already registered? <a href="{{ url_for('auth.login') }}">Sign in</a>.</p>
+</section>
+{% endblock %}

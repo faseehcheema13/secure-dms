@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Reset password{% endblock %}
+{% block content %}
+<section class="panel narrow">
+  <h1>Reset your password</h1>
+  <p class="muted">Enter the recovery key you saved at registration. Your documents stay readable: the key unlocks the same private keys your password normally does.</p>
+  {% if error %}<p class="flash error" role="alert">{{ error }}</p>{% endif %}
+  <form method="post" class="stack">
+    {{ csrf_input() }}
+    <label class="field"><span>Username</span><input name="username" autocomplete="username" required autofocus></label>
+    <label class="field"><span>Recovery key</span><input name="recovery_key" autocomplete="off" spellcheck="false" required></label>
+    <label class="field"><span>New password (at least 12 characters)</span><input type="password" name="password" autocomplete="new-password" minlength="12" required></label>
+    <label class="field"><span>Repeat new password</span><input type="password" name="password2" autocomplete="new-password" minlength="12" required></label>
+    <button class="btn primary" type="submit">Reset password</button>
+  </form>
+  <p class="muted small"><a href="{{ url_for('auth.login') }}">Back to sign in</a></p>
+</section>
+{% endblock %}

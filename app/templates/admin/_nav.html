@@ -1,0 +1,8 @@
+{% macro nav(active) %}
+<nav class="subnav" aria-label="Administration">
+  <a href="{{ url_for('admin.users') }}" class="{{ 'active' if active == 'users' }}">Users</a>
+  <a href="{{ url_for('admin.documents_meta') }}" class="{{ 'active' if active == 'docs' }}">Storage</a>
+  <a href="{{ url_for('admin.audit_view') }}" class="{{ 'active' if active == 'audit' }}">Audit log</a>
+  <a href="{{ url_for('admin.security') }}" class="{{ 'active' if active == 'security' }}">Security review</a>
+</nav>
+{% endmacro %}

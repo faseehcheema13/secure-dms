@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}{{ heading }}{% endblock %}
+{% block content %}
+<section class="panel narrow stack">
+  <h1>{{ heading }}</h1>
+  <p class="muted">{{ lead }}</p>
+  <code class="recovery" id="recovery-key">{{ recovery_key }}</code>
+  <p class="flash error">This key is shown once and is not stored anywhere in readable form. Keep it offline. Anyone holding it can reset your password and decrypt your documents.</p>
+  <div class="row">
+    <button class="btn" type="button" data-copy-target="recovery-key">Copy key</button>
+    <a class="btn primary" href="{{ url_for('auth.login') }}">I saved it, continue</a>
+  </div>
+</section>
+{% endblock %}

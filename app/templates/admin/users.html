@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% from "admin/_nav.html" import nav %}
+{% block title %}Users{% endblock %}
+{% block content %}
+{{ nav('users') }}
+<section class="panel">
+  <h1>Users</h1>
+  <p class="muted">Administrators manage accounts. They hold no document keys and no document permissions, so they cannot read anyone's files.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>User</th><th>Role</th><th>Status</th><th class="num">Docs</th><th class="num">Sessions</th><th>Last sign-in</th><th>Key fingerprint</th><th>Actions</th></tr></thead>
+    <tbody>{% for u in users %}
+      <tr>
+        <td>{{ u.username }}</td><td><span class="badge {{ 'violet' if u.role == 'admin' else 'info' }}">{{ u.role }}</span></td>
+        <td><span class="badge {{ 'ok' if u.status == 'active' else 'bad' }}">{{ u.status }}</span>{% if u.locked %} <span class="badge warn">locked</span>{% endif %}{% if u.failed_logins %} <span class="muted small">{{ u.failed_logins }} failed</span>{% endif %}</td>
+        <td class="num">{{ u.docs }}</td><td class="num">{{ u.sessions }}</td><td>{{ u.last_login|ts }}</td><td class="code">{{ u.fingerprint }}</td>
+        <td>{% if u.id != me.id %}<div class="row">
+          <form class="inline" method="post" action="{{ url_for('admin.user_status', user_id=u.id) }}" data-confirm="Change status of {{ u.username }}?">{{ csrf_input() }}
+            <input type="hidden" name="status" value="{{ 'disabled' if u.status == 'active' else 'active' }}">
+            <button class="btn small {{ 'danger' if u.status == 'active' }}" type="submit">{{ 'Disable' if u.status == 'active' else 'Enable' }}</button></form>
+          <form class="inline" method="post" action="{{ url_for('admin.user_unlock', user_id=u.id) }}">{{ csrf_input() }}<button class="btn small" type="submit">Unlock</button></form>
+          <form class="inline" method="post" action="{{ url_for('admin.user_sessions', user_id=u.id) }}">{{ csrf_input() }}<button class="btn small" type="submit">End sessions</button></form>
+          <form class="inline" method="post" action="{{ url_for('admin.user_role', user_id=u.id) }}" data-confirm="Change the role of {{ u.username }}?">{{ csrf_input() }}
+            <input type="hidden" name="role" value="{{ 'user' if u.role == 'admin' else 'admin' }}">
+            <button class="btn small" type="submit">Make {{ 'user' if u.role == 'admin' else 'admin' }}</button></form>
+        </div>{% else %}<span class="muted small">this is you</span>{% endif %}</td>
+      </tr>
+    {% endfor %}</tbody>
+  </table></div>
+</section>
+{% endblock %}

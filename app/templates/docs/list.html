@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Documents{% endblock %}
+{% block content %}
+<section class="panel">
+  <h1>Upload a document</h1>
+  <p class="muted">The file is hashed in your browser, encrypted on the server before it is written anywhere, and signed with your key. Up to {{ max_mb }} MB. Types: {{ extensions }}.</p>
+  <form method="post" action="{{ url_for('docs.upload') }}" enctype="multipart/form-data" class="stack">
+    {{ csrf_input() }}
+    <div class="row">
+      <label class="field"><span>File</span><input type="file" name="file" required data-hash-target="client_sha256" data-hash-label="hash-note"></label>
+      <label class="field"><span>Title (optional)</span><input name="title" maxlength="120"></label>
+      <button class="btn primary" type="submit">Encrypt and store</button>
+    </div>
+    <input type="hidden" name="client_sha256" id="client_sha256" value="">
+    <p class="code muted" id="hash-note"></p>
+  </form>
+</section>
+
+<section class="panel">
+  <h2>My documents</h2>
+  {% if mine %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>Title</th><th class="num">Version</th><th class="num">Size</th><th>Updated</th><th>Shared with</th></tr></thead>
+    <tbody>{% for d in mine %}
+      <tr>
+        <td><a href="{{ url_for('docs.detail', doc_id=d.id) }}">{{ d.title }}</a>{% if d.problem %} <span class="badge bad">integrity</span>{% endif %}</td>
+        <td class="num">{{ d.version }}</td><td class="num">{{ d.size|size }}</td><td>{{ d.updated_at|ts }}</td>
+        <td>{% if d.shares %}<span class="badge info">{{ d.shares }} {{ 'person' if d.shares == 1 else 'people' }}</span>{% else %}<span class="muted">only you</span>{% endif %}</td>
+      </tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="empty">Nothing here yet. Choose a file above to store your first document.</p>{% endif %}
+</section>
+
+<section class="panel">
+  <h2>Shared with me</h2>
+  {% if shared %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>Title</th><th>Owner</th><th>My role</th><th>Access ends</th><th>Updated</th></tr></thead>
+    <tbody>{% for d in shared %}
+      <tr>
+        <td><a href="{{ url_for('docs.detail', doc_id=d.id) }}">{{ d.title }}</a>{% if d.problem %} <span class="badge bad">integrity</span>{% endif %}</td>
+        <td>{{ d.owner }}</td><td><span class="badge {{ 'violet' if d.role == 'editor' else 'info' }}">{{ d.role }}</span></td>
+        <td>{{ d.expires_at|ts('no expiry') }}</td><td>{{ d.updated_at|ts }}</td>
+      </tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="empty">Nobody has shared a document with you.</p>{% endif %}
+</section>
+{% endblock %}

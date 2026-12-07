@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% from "admin/_nav.html" import nav %}
+{% block title %}Audit log{% endblock %}
+{% block content %}
+{{ nav('audit') }}
+<section class="panel">
+  <div class="head"><h1>Audit log</h1>
+    <form class="inline" method="post" action="{{ url_for('admin.audit_verify') }}">{{ csrf_input() }}<button class="btn primary" type="submit">Verify chain integrity</button></form></div>
+  {% if verify %}
+  <div class="seal {{ '' if verify.ok else 'fail' }}" role="status"><span class="seal-dot" aria-hidden="true">{{ 'ok' if verify.ok else '!' }}</span>
+    <div><p><strong>{{ 'Chain intact.' if verify.ok else 'TAMPERING DETECTED.' }}</strong> {{ verify.entries }} entries checked, head #{{ verify.head_seq }}, {{ verify.anchor }}.</p>
+    {% for p in verify.problems %}<p class="code">{{ p }}</p>{% endfor %}</div></div>
+  {% endif %}
+  <form method="get" class="row">
+    <label class="field"><span>Event</span><select name="event"><option value="">any</option>{% for e in events %}<option value="{{ e }}" {{ 'selected' if f.event == e }}>{{ e }}</option>{% endfor %}</select></label>
+    <label class="field"><span>User</span><input name="actor" value="{{ f.actor }}"></label>
+    <label class="field"><span>Outcome</span><select name="outcome"><option value="">any</option>{% for o in ['SUCCESS', 'FAILURE', 'DENIED', 'INFO'] %}<option value="{{ o }}" {{ 'selected' if f.outcome == o }}>{{ o|lower }}</option>{% endfor %}</select></label>
+    <label class="field"><span>Document id</span><input name="doc" value="{{ f.doc }}"></label>
+    <button class="btn" type="submit">Filter</button>
+  </form>
+</section>
+<section class="panel">
+  <div class="table-wrap"><table>
+    <thead><tr><th class="num">#</th><th>Time (UTC)</th><th>Event</th><th>Result</th><th>User</th><th>Target</th><th>Document</th><th>Address</th><th>Details</th></tr></thead>
+    <tbody>{% for r in rows %}
+      <tr><td class="num">{{ r.seq }}</td><td>{{ r.ts_ms|ms }}</td><td>{{ r.event }}</td>
+        <td><span class="badge {{ 'ok' if r.outcome == 'SUCCESS' else ('bad' if r.outcome in ('DENIED', 'FAILURE') else 'info') }}">{{ r.outcome|lower }}</span></td>
+        <td>{{ r.actor_name or '-' }}</td><td>{{ r.target or '' }}</td><td class="code">{{ (r.doc_id or '')[:12] }}</td><td>{{ r.ip or '-' }}</td><td class="code">{{ r.details if r.details != '{}' else '' }}</td></tr>
+    {% else %}<tr><td colspan="9" class="empty">No entries match.</td></tr>{% endfor %}</tbody>
+  </table></div>
+  <div class="row">
+    {% if page > 0 %}<a class="btn small" href="{{ url_for('admin.audit_view', event=f.event, actor=f.actor, outcome=f.outcome, doc=f.doc, page=page - 1) }}">Newer</a>{% endif %}
+    {% if more %}<a class="btn small" href="{{ url_for('admin.audit_view', event=f.event, actor=f.actor, outcome=f.outcome, doc=f.doc, page=page + 1) }}">Older</a>{% endif %}
+  </div>
+</section>
+{% endblock %}

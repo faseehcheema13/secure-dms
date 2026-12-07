@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block title %}{{ d.title }}{% endblock %}
+{% block content %}
+{% set labels = {'never': 'No expiry', '1': '1 hour', '24': '24 hours', '168': '7 days', '720': '30 days'} %}
+<section class="panel stack">
+  <div class="head">
+    <div><h1>{{ d.title }}</h1><p class="muted">Owned by {{ d.owner }}. Your role: <span class="badge {{ 'violet' if d.role == 'editor' else 'info' }}">{{ d.role }}</span></p></div>
+    {% if d.verified %}<a class="btn primary" href="{{ url_for('docs.download', doc_id=d.id) }}">Download</a>{% endif %}
+  </div>
+  {% if d.verified %}
+  <div class="seal"><span class="seal-dot" aria-hidden="true">ok</span>
+    <p><strong>Verified.</strong> Storage hash and server MAC, AES-GCM tag, content hash and the Ed25519 signature of {{ d.signer }} all check out for version {{ d.version }}.</p></div>
+  {% else %}
+  <div class="seal fail" role="alert"><span class="seal-dot" aria-hidden="true">!</span>
+    <p><strong>Integrity check failed ({{ d.problem }}).</strong> This document was modified or damaged outside the application. Download is blocked and the event was logged for the administrators.</p></div>
+  {% endif %}
+  {% if d.rekeyed_now %}<p class="flash ok">A grant expired, so this document's encryption key was rotated just now.</p>{% endif %}
+  <dl class="kv">
+    <dt>File name</dt><dd>{{ d.filename or '-' }}</dd>
+    <dt>Size</dt><dd>{{ d.size|size }} (stored as {{ d.size_ct|size }} of ciphertext)</dd>
+    <dt>Version</dt><dd>{{ d.version }}, last changed {{ d.updated_at|ts }}</dd>
+    <dt>Signed by</dt><dd>{% if d.signer %}{{ d.signer }} <span class="code">key {{ d.signer_key_id }}: {{ d.signer_fp }}</span>{% else %}-{% endif %}</dd>
+    <dt>SHA-256 of content</dt><dd class="code">{{ d.sha256 or '-' }}</dd>
+    <dt>Key epoch</dt><dd>{{ d.key_epoch }} <span class="muted small">(increases each time the document key is rotated)</span></dd>
+    {% if d.expires_at %}<dt>Your access ends</dt><dd>{{ d.expires_at|ts }}</dd>{% endif %}
+  </dl>
+</section>
+
+{% if d.role in ('owner', 'editor') %}
+<section class="panel">
+  <h2>Upload a new version</h2>
+  <form method="post" action="{{ url_for('docs.update', doc_id=d.id) }}" enctype="multipart/form-data" class="stack">
+    {{ csrf_input() }}
+    <div class="row">
+      <label class="field"><span>File</span><input type="file" name="file" required data-hash-target="client_sha256" data-hash-label="hash-note"></label>
+      <label class="field"><span>New title (optional)</span><input name="title" maxlength="120"></label>
+      <button class="btn" type="submit">Save version {{ d.version + 1 }}</button>
+    </div>
+    <input type="hidden" name="client_sha256" id="client_sha256" value="">
+    <p class="code muted" id="hash-note"></p>
+  </form>
+</section>
+{% endif %}
+
+{% if d.role == 'owner' %}
+<section class="panel">
+  <h2>Sharing</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>User</th><th>Role</th><th>Key fingerprint</th><th>Access ends</th><th></th></tr></thead>
+    <tbody>{% for g in d.grants %}
+      <tr><td>{{ g.username }}</td><td><span class="badge {{ 'ok' if g.role == 'owner' else ('violet' if g.role == 'editor' else 'info') }}">{{ g.role }}</span></td>
+        <td class="code">{{ g.fingerprint }}</td><td>{{ g.expires_at|ts('no expiry') }}</td>
+        <td>{% if g.role != 'owner' %}
+          <form class="inline" method="post" action="{{ url_for('docs.revoke', doc_id=d.id, user_id=g.user_id) }}" data-confirm="Revoke access for {{ g.username }}? The document key will be rotated.">
+            {{ csrf_input() }}<button class="btn danger small" type="submit">Revoke</button></form>{% endif %}</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  <form method="post" action="{{ url_for('docs.share', doc_id=d.id) }}" class="row">
+    {{ csrf_input() }}
+    <label class="field"><span>Share with (username)</span><input name="username" required></label>
+    <label class="field"><span>Role</span><select name="role"><option value="viewer">Viewer: read and download</option><option value="editor">Editor: also upload new versions</option></select></label>
+    <label class="field"><span>Access lasts</span><select name="expires">{% for c in expiry_choices %}<option value="{{ c }}">{{ labels[c] }}</option>{% endfor %}</select></label>
+    <button class="btn primary" type="submit">Grant access</button>
+  </form>
+  <p class="muted small">Revoking access deletes the person's wrapped key and rotates the document key. Copies they already downloaded cannot be recalled.</p>
+</section>
+
+<section class="panel">
+  <h2>Recent activity on this document</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Time (UTC)</th><th>Event</th><th>Who</th><th>Result</th><th>Address</th></tr></thead>
+    <tbody>{% for e in d.activity %}
+      <tr><td>{{ e.ts_ms|ms }}</td><td>{{ e.event }}{% if e.target %} <span class="muted">({{ e.target }})</span>{% endif %}</td><td>{{ e.actor_name or '-' }}</td>
+        <td><span class="badge {{ 'ok' if e.outcome == 'SUCCESS' else ('bad' if e.outcome in ('DENIED', 'FAILURE') else 'info') }}">{{ e.outcome|lower }}</span></td><td>{{ e.ip or '-' }}</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+</section>
+
+<section class="panel danger">
+  <h2>Delete this document</h2>
+  <p class="muted">Removes the ciphertext and destroys every wrapped key, so even a backup of the file cannot be decrypted afterwards.</p>
+  <form method="post" action="{{ url_for('docs.delete', doc_id=d.id) }}" data-confirm="Permanently delete this document for everyone?">
+    {{ csrf_input() }}<button class="btn danger" type="submit">Delete permanently</button></form>
+</section>
+{% endif %}
+{% endblock %}

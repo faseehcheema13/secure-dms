@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% from "admin/_nav.html" import nav %}
+{% block title %}Security review{% endblock %}
+{% block content %}
+{{ nav('security') }}
+<section class="panel">
+  <h1>Suspicious activity (last 24 hours)</h1>
+  <p class="muted">Rule-based triage over the audit log. Each finding says why it matters and what an innocent explanation could be, so an investigator can separate noise from an attack.</p>
+  {% if alerts %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>Severity</th><th>Rule</th><th>Subject</th><th class="num">Count</th><th>Why it matters</th><th>Possibly benign if</th></tr></thead>
+    <tbody>{% for a in alerts %}
+      <tr><td><span class="badge {{ 'bad' if a.severity == 'high' else ('warn' if a.severity == 'medium' else 'info') }}">{{ a.severity }}</span></td>
+        <td>{{ a.rule }}</td><td>{{ a.subject }}</td><td class="num">{{ a.count }}</td><td>{{ a.why }}</td><td class="muted">{{ a.benign }}</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="empty">No rule fired in the last 24 hours.</p>{% endif %}
+</section>
+<section class="panel">
+  <div class="head"><h2>Storage integrity scan</h2>
+    <form class="inline" method="post" action="{{ url_for('admin.scan') }}">{{ csrf_input() }}<button class="btn primary" type="submit">Scan all blobs</button></form></div>
+  <p class="muted">Checks every stored ciphertext against its recorded SHA-256 and server MAC. It needs no document key, so it can run without being able to read anything.</p>
+  {% if scan %}
+  <p class="{{ 'flash ok' if scan.failed == 0 else 'flash error' }}">{{ scan.findings|length }} documents scanned, {{ scan.failed }} failed, {{ scan.orphans|length }} orphan file(s).</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Document</th><th>Owner</th><th>Result</th></tr></thead>
+    <tbody>{% for f in scan.findings %}<tr><td class="code">{{ f.doc_id[:12] }}...</td><td>{{ f.owner }}</td>
+      <td><span class="badge {{ 'ok' if f.status == 'ok' else 'bad' }}">{{ f.status }}</span> <span class="muted">{{ f.reason }}</span></td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% for o in scan.orphans %}<p class="code">orphan: {{ o }}</p>{% endfor %}
+  {% endif %}
+</section>
+{% endblock %}

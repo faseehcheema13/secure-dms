@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Account{% endblock %}
+{% block content %}
+<section class="panel">
+  <h1>{{ me.username }}</h1>
+  <dl class="kv">
+    <dt>Role</dt><dd><span class="badge info">{{ me.role }}</span></dd>
+    <dt>Key fingerprint</dt><dd class="code">{{ fingerprint }}</dd>
+    <dt>Key generation</dt><dd>{{ me.key_id }}</dd>
+  </dl>
+  <p class="muted small">Compare your fingerprint with a colleague over a trusted channel to confirm nobody swapped your public keys.</p>
+</section>
+<div class="grid-2">
+  <section class="panel">
+    <h2>Change password</h2>
+    <form method="post" action="{{ url_for('auth.change_password') }}" class="stack">
+      {{ csrf_input() }}
+      <label class="field"><span>Current password</span><input type="password" name="current_password" autocomplete="current-password" required></label>
+      <label class="field"><span>New password</span><input type="password" name="new_password" autocomplete="new-password" minlength="12" required></label>
+      <label class="field"><span>Repeat new password</span><input type="password" name="new_password2" autocomplete="new-password" minlength="12" required></label>
+      <button class="btn primary" type="submit">Change password</button>
+    </form>
+  </section>
+  <section class="panel">
+    <h2>Rotate keys after a compromise</h2>
+    <p class="muted">Creates new encryption and signing keys, re-keys every document you own, re-wraps the ones shared with you, retires your old public keys and issues a new recovery key. Other sessions are signed out.</p>
+    <form method="post" action="{{ url_for('auth.rotate_keys') }}" class="stack" data-confirm="Rotate all of your keys now?">
+      {{ csrf_input() }}
+      <label class="field"><span>Confirm with your password</span><input type="password" name="password" autocomplete="current-password" required></label>
+      <button class="btn danger" type="submit">Rotate my keys</button>
+    </form>
+  </section>
+</div>
+<section class="panel">
+  <div class="head">
+    <h2>Active sessions</h2>
+    <form class="inline" method="post" action="{{ url_for('auth.revoke_other_sessions') }}">{{ csrf_input() }}<button class="btn small" type="submit">Sign out other sessions</button></form>
+  </div>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Started</th><th>Last active</th><th>Address</th><th></th></tr></thead>
+    <tbody>{% for s in sessions %}
+      <tr><td>{{ s.created_at|ts }}</td><td>{{ s.last_seen|ts }}</td><td>{{ s.ip or '-' }}</td><td>{% if s.current %}<span class="badge ok">this session</span>{% endif %}</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+</section>
+{% endblock %}
